@@ -78,8 +78,9 @@ bootdht_resample_data <- function(bootdat, our_resamples,
   }
 
   # reset the object IDs to be unique (where there are observations)
-  rr[[obs_label]][is.na(rr[[dist_col]])] <- NA
-  rr[[obs_label]][!is.na(rr[[dist_col]])] <- 1:length(rr[[obs_label]][!is.na(rr[[dist_col]])])
+  # assign NA_integer_ first so character object columns become integer/numeric
+  rr[[obs_label]] <- NA_integer_
+  rr[[obs_label]][!is.na(rr[[dist_col]])] <- seq_len(sum(!is.na(rr[[dist_col]])))
 
   return(rr)
 }
