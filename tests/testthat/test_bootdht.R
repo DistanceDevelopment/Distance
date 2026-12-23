@@ -187,3 +187,26 @@ test_that("Error raised when sampler ID not unique (Issue #157)", {
   expect_error(bootdht_resample_data(dat, c("Sample.Label")), 
                "Cannot bootstrap on samplers within strata as sampler ID values are not unique across strata. Please ensure all Sample.Label values are unique.")
 })
+
+test_that("bootdht works when resample_obs = TRUE (Issue #221)", {
+
+  dat_char <- dat
+  dat_char$Sample.Label <- as.character(dat_char$Sample.Label)
+  dat_char$object <- as.character(dat_char$object)
+  set.seed(123)
+  obs_res <- bootdht_resample_data(dat_char, c("object"))
+  expect_true(is.numeric(obs_res$object))
+  expect_equal(obs_res$object[!is.na(obs_res$distance)],
+               seq_len(sum(!is.na(obs_res$distance))))
+
+  skip_on_cran()
+  data("minke", envir = environment())
+  dsminke <- suppressMessages(ds(minke))
+  set.seed(123)
+  bootout <- suppressMessages(bootdht(dsminke, flatfile = minke,
+                                      resample_obs = TRUE, nboot = 3,
+                                      progress_bar = "none"))
+  expect_equal(attr(bootout, "failures"), 0)
+  expect_true(nrow(bootout) > 0)
+  expect_false(any(is.na(bootout$Nhat)))
+})
