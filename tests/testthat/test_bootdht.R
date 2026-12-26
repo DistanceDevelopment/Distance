@@ -154,6 +154,30 @@ test_that("Issue #158 is fixed (stratum names > 'Total' bug)", {
 })
 
 
+test_that("bootstrap densities are weighted by stratum area (issue #212)", {
+  survey <- dat2
+  survey$Area[survey$Region.Label == "YEAR2"] <- 400
+  creation <- data.frame(Region.Label=c("YEAR2", "YEAR1"), rate=c(2, 3))
+
+  estimates <- function(ests, fit){
+    data.frame(Label=ests$individuals$D$Label,
+               D=ests$individuals$D$Estimate, N=ests$individuals$N$Estimate,
+               Dc=ests$clusters$D$Estimate, Nc=ests$clusters$N$Estimate)
+  }
+
+  set.seed(225)
+  boot <- bootdht(fit.ds, flatfile=survey, convert_units=conversion.factor,
+                  multipliers=list(creation=creation), summary_fun=estimates,
+                  nboot=1, progress_bar="none")
+
+  total <- boot$Label == "Total"
+  expect_equal(boot$N[total], sum(boot$N[!total]))
+  expect_equal(boot$Nc[total], sum(boot$Nc[!total]))
+  expect_equal(boot$D[total], boot$N[total]/500)
+  expect_equal(boot$Dc[total], boot$Nc[total]/500)
+})
+
+
 # Test data from Eric
 data(minke)
 # convert exact distances into bins

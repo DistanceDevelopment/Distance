@@ -47,50 +47,31 @@ bootit <- function(bootdat, models, our_resamples, summary_fun,
       rates$rate <- rates$rate *
                       prod(unlist(lapply(multipliers_fun, function(f) f())))
 
-      # now need to merge the rates object onto the results, and re-scale
-      # abundance/density estimates for individuals
-      which_ests <- c("N", "D")
-      which_ests <- which_ests[which_ests %in%
-                               names(models[[i]]$dht$individuals)]
-
-      for(est_type in which_ests){
-        ind <- merge(models[[i]]$dht$individuals[[est_type]], rates,
-                     by.x="Label", by.y="Region.Label",
-                     all.x=TRUE)
-        if(nrow(ind)==1){
-          models[[i]]$dht$individuals[[est_type]]$Estimate <- ind$Estimate/
-                                                              ind$rate
-        }else{
-          # Need to re-order (incase strata names come after total)
-          label.order <- models[[i]]$dht$individuals[[est_type]]$Label
-          index <- match(label.order, ind$Label)
-          ind <- ind[index,]
-          # Now extract relevant values
-          nN <- length(ind$Estimate)-1
-          models[[i]]$dht$individuals[[est_type]]$Estimate <-
-            c(ind$Estimate[1:nN]/ind$rate[1:nN],
-              sum(ind$Estimate[1:nN]/ind$rate[1:nN]))
-        }
-        # ... and for clusters
-        if(any(names(models[[i]]$dht)=="clusters")){
-          cl <- merge(models[[i]]$dht$clusters[[est_type]], rates,
-                      by.x="Label", by.y="Region.Label",
-                      all.x=TRUE)
-          if(nrow(cl)==1){
-            models[[i]]$dht$clusters[[est_type]]$Estimate <- cl$Estimate/
-                                                             cl$rate
+      # Apply rates in the order of the estimates, even when strata sort
+      # after the Total row.
+      for(group in intersect(c("individuals", "clusters"), names(models[[i]]$dht))){
+        ests <- models[[i]]$dht[[group]]
+        for(est_type in intersect(c("N", "D"), names(ests))){
+          est <- ests[[est_type]]
+          rate <- rates$rate[match(est$Label, rates$Region.Label)]
+          if(nrow(est)==1){
+            est$Estimate <- est$Estimate/rate
           }else{
-            # Need to re-order cl (incase strata names come after total)
-            label.order <- models[[i]]$dht$clusters[[est_type]]$Label
-            index <- match(label.order, cl$Label)
-            cl <- cl[index,]
-            # Now extract relevant values
-            models[[i]]$dht$clusters[[est_type]]$Estimate <-
-              c(cl$Estimate[1:nN]/cl$rate[1:nN],
-                sum(cl$Estimate[1:nN]/cl$rate[1:nN]))
+            strata <- seq_len(nrow(est)-1)
+            scaled <- est$Estimate[strata]/rate[strata]
+            # Abundances add, but densities must be weighted by stratum area.
+            # mrds uses the covered areas for density-only surveys.
+            if(est_type=="D"){
+              index <- match(est$Label[strata], ests$summary$Region)
+              total <- stats::weighted.mean(scaled, ests$summary$Area[index])
+            }else{
+              total <- sum(scaled)
+            }
+            est$Estimate <- c(scaled, total)
           }
-        } # end clusters
-      } # end loop over D, N (maybe)
+          models[[i]]$dht[[group]][[est_type]] <- est
+        }
+      }
     }
   }
 
